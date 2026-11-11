@@ -1,29 +1,17 @@
-﻿//Jefferson Del Rosario
-using System;
+﻿using System;
 using System.Collections.Generic;
+
+// Registro de Películas Favoritas (versión con POO)
+// Jefferson Del Rosario Matos - Programación 1
+//
+// Program.cs solo se encarga del menú y de pedir/mostrar datos.
+// La lógica está en las clases RegistroPeliculas, Pelicula, Genero y Valoracion.
 
 class Program
 {
-    // ----- Listas individuales (películas) -----
-    static List<string> titulos = new List<string>();
-    static List<string> directores = new List<string>();
-    static List<int> anios = new List<int>();
-    static List<int> idGeneros = new List<int>();
-    static List<int> valoraciones = new List<int>();   // de 1 a 10
+    // Objeto que administra todo
+    static RegistroPeliculas registro = new RegistroPeliculas();
 
-    // ----- Diccionario (géneros) -----
-    static Dictionary<int, string> generos = new Dictionary<int, string>
-    {
-        { 1, "Acción" },
-        { 2, "Comedia" },
-        { 3, "Drama" },
-        { 4, "Ciencia ficción" },
-        { 5, "Terror" }
-    };
-
-    // =====================================================================
-    // PROGRAMA PRINCIPAL
-    // =====================================================================
     static void Main()
     {
         bool salir = false;
@@ -33,15 +21,16 @@ class Program
         {
             try
             {
-                Console.WriteLine("\n===== REGISTRO DE PELÍCULAS FAVORITAS =====");
+                Console.WriteLine();
+                Console.WriteLine("===== PELÍCULAS FAVORITAS =====");
                 Console.WriteLine("1. Agregar película");
                 Console.WriteLine("2. Listar películas");
-                Console.WriteLine("3. Buscar películas");
+                Console.WriteLine("3. Buscar película");
                 Console.WriteLine("4. Modificar película");
                 Console.WriteLine("5. Eliminar película");
                 Console.WriteLine("0. Salir");
 
-                int opcion = LeerEntero("Seleccione una opción: ", 0, 5);
+                int opcion = PedirNumero("Elija una opción: ", 0, 5);
 
                 switch (opcion)
                 {
@@ -51,295 +40,270 @@ class Program
                     case 4: Modificar(); break;
                     case 5: Eliminar(); break;
                     case 0:
-                        Console.Write("¿Seguro que desea salir? (s/n): ");
-                        string r = (Console.ReadLine() ?? "").Trim().ToLower();
-                        if (r == "s") salir = true;
+                        Console.Write("¿Seguro que quiere salir? (s/n): ");
+                        string? respuesta = Console.ReadLine();
+                        if (respuesta != null && respuesta.Trim().ToLower() == "s")
+                        {
+                            salir = true;
+                        }
                         break;
                 }
             }
+            catch (ArgumentException ex)
+            {
+                // Errores que lanzan las clases (por ejemplo, puntuación fuera de rango)
+                Console.WriteLine("Dato no válido: " + ex.Message);
+            }
             catch (Exception ex)
             {
-                Console.WriteLine("Ocurrió un error inesperado: " + ex.Message);
+                Console.WriteLine("Ocurrió un error: " + ex.Message);
             }
         }
 
         Console.WriteLine("Programa finalizado.");
     }
 
-    // =====================================================================
-    // FUNCIONES DE ENTRADA (con manejo de errores)
-    // =====================================================================
-    static int LeerEntero(string mensaje, int min, int max)
+    // ---------- Métodos para pedir datos ----------
+    static int PedirNumero(string mensaje, int minimo, int maximo)
     {
         while (true)
         {
             Console.Write(mensaje);
-            string texto = (Console.ReadLine() ?? "").Trim();
+            string? texto = Console.ReadLine();
+            int numero;
 
-            if (!int.TryParse(texto, out int valor))
+            if (!int.TryParse(texto, out numero))
             {
-                Console.WriteLine("Error: debe escribir un número entero.");
+                Console.WriteLine("Error: tiene que escribir un número.");
             }
-            else if (valor < min || valor > max)
+            else if (numero < minimo || numero > maximo)
             {
-                Console.WriteLine("Error: el valor debe estar entre " + min + " y " + max + ".");
+                Console.WriteLine("Error: el número debe estar entre " + minimo + " y " + maximo + ".");
             }
             else
             {
-                return valor;
+                return numero;
             }
         }
     }
 
-    static string LeerTexto(string mensaje)
+    static string PedirTexto(string mensaje, bool obligatorio)
     {
         while (true)
         {
             Console.Write(mensaje);
-            string texto = (Console.ReadLine() ?? "").Trim();
+            string? texto = Console.ReadLine();
+            if (texto == null) texto = "";
+            texto = texto.Trim();
 
-            if (texto != "") return texto;
-            Console.WriteLine("Error: este campo no puede estar vacío.");
+            if (texto != "" || !obligatorio)
+            {
+                return texto;
+            }
+            Console.WriteLine("Error: no puede dejar este campo vacío.");
         }
     }
 
     static int PedirGenero()
     {
-        Console.WriteLine("Géneros disponibles:");
-        foreach (KeyValuePair<int, string> g in generos)
+        Console.WriteLine("Géneros:");
+        foreach (Genero g in registro.ObtenerGeneros())
         {
-            Console.WriteLine("  " + g.Key + ". " + g.Value);
+            Console.WriteLine("  " + g);
         }
 
         while (true)
         {
-            int id = LeerEntero("Número del género: ", 1, 1000);
-            if (generos.ContainsKey(id)) return id;
+            int id = PedirNumero("Número del género: ", 1, 100);
+            if (registro.ExisteGenero(id))
+            {
+                return id;
+            }
             Console.WriteLine("Error: ese género no existe.");
         }
     }
 
-    // =====================================================================
-    // MOSTRAR
-    // =====================================================================
-    static void MostrarPelicula(int i)
+    static void MostrarLista(List<Pelicula> lista)
     {
-        Console.WriteLine((i + 1) + ". " + titulos[i] + " (" + anios[i] + ")"
-            + " | Director: " + directores[i]
-            + " | Género: " + generos[idGeneros[i]]
-            + " | Valoración: " + valoraciones[i] + "/10");
+        if (lista.Count == 0)
+        {
+            Console.WriteLine("No se encontró ninguna película.");
+            return;
+        }
+        foreach (Pelicula p in lista)
+        {
+            Console.WriteLine(p);
+        }
     }
 
-    // =====================================================================
-    // AGREGAR
-    // =====================================================================
+    // ---------- Opciones del menú ----------
     static void Agregar()
     {
         Console.WriteLine("\n--- Agregar película ---");
 
-        string titulo = LeerTexto("Título: ");
+        string titulo = PedirTexto("Título: ", true);
 
-        // Validar que no esté repetida
-        if (titulos.Contains(titulo))
+        if (registro.ExisteTitulo(titulo))
         {
             Console.WriteLine("Error: esa película ya está registrada.");
             return;
         }
 
-        string director = LeerTexto("Director: ");
-        int anio = LeerEntero("Año de estreno: ", 1888, DateTime.Now.Year + 5);
+        string director = PedirTexto("Director: ", true);
+        int anio = PedirNumero("Año de estreno: ", 1888, DateTime.Now.Year + 5);
         int genero = PedirGenero();
-        int valoracion = LeerEntero("Valoración (1-10): ", 1, 10);
+        int puntuacion = PedirNumero("Valoración del 1 al 10: ", 1, 10);
+        string comentario = PedirTexto("Comentario (puede dejarlo vacío): ", false);
 
-        titulos.Add(titulo);
-        directores.Add(director);
-        anios.Add(anio);
-        idGeneros.Add(genero);
-        valoraciones.Add(valoracion);
-
-        Console.WriteLine("Película agregada correctamente.");
+        registro.Agregar(titulo, director, anio, genero, puntuacion, comentario);
+        Console.WriteLine("Película agregada.");
     }
 
-    // =====================================================================
-    // LISTAR
-    // =====================================================================
     static void Listar()
     {
         Console.WriteLine("\n--- Lista de películas ---");
 
-        if (titulos.Count == 0)
+        if (registro.Cantidad() == 0)
         {
             Console.WriteLine("No hay películas registradas.");
             return;
         }
-
-        for (int i = 0; i < titulos.Count; i++)
-        {
-            MostrarPelicula(i);
-        }
+        MostrarLista(registro.ObtenerPeliculas());
     }
 
-    // =====================================================================
-    // BUSCAR (por varios criterios)
-    // =====================================================================
     static void Buscar()
     {
-        Console.WriteLine("\n--- Buscar películas ---");
+        Console.WriteLine("\n--- Buscar película ---");
 
-        if (titulos.Count == 0)
+        if (registro.Cantidad() == 0)
         {
             Console.WriteLine("No hay películas registradas.");
             return;
         }
 
-        Console.WriteLine("1. Por título");
-        Console.WriteLine("2. Por director");
-        Console.WriteLine("3. Por género");
-        Console.WriteLine("4. Por año");
-        Console.WriteLine("5. Por valoración mínima");
-        int criterio = LeerEntero("Criterio de búsqueda: ", 1, 5);
+        Console.WriteLine("Buscar por:");
+        Console.WriteLine("1. Título");
+        Console.WriteLine("2. Director");
+        Console.WriteLine("3. Género");
+        Console.WriteLine("4. Año");
+        Console.WriteLine("5. Valoración mínima");
+        int criterio = PedirNumero("Elija el criterio: ", 1, 5);
 
-        int encontradas = 0;
+        List<Pelicula> resultado = new List<Pelicula>();
 
         switch (criterio)
         {
             case 1:
-                string t = LeerTexto("Título (o parte): ").ToLower();
-                for (int i = 0; i < titulos.Count; i++)
-                {
-                    if (titulos[i].ToLower().Contains(t))
-                    {
-                        MostrarPelicula(i);
-                        encontradas++;
-                    }
-                }
+                resultado = registro.BuscarPorTitulo(PedirTexto("Título (o parte): ", true));
                 break;
-
             case 2:
-                string d = LeerTexto("Director (o parte): ").ToLower();
-                for (int i = 0; i < titulos.Count; i++)
-                {
-                    if (directores[i].ToLower().Contains(d))
-                    {
-                        MostrarPelicula(i);
-                        encontradas++;
-                    }
-                }
+                resultado = registro.BuscarPorDirector(PedirTexto("Director (o parte): ", true));
                 break;
-
             case 3:
-                int g = PedirGenero();
-                for (int i = 0; i < titulos.Count; i++)
-                {
-                    if (idGeneros[i] == g)
-                    {
-                        MostrarPelicula(i);
-                        encontradas++;
-                    }
-                }
+                resultado = registro.BuscarPorGenero(PedirGenero());
                 break;
-
             case 4:
-                int a = LeerEntero("Año: ", 1888, DateTime.Now.Year + 5);
-                for (int i = 0; i < titulos.Count; i++)
-                {
-                    if (anios[i] == a)
-                    {
-                        MostrarPelicula(i);
-                        encontradas++;
-                    }
-                }
+                resultado = registro.BuscarPorAnio(PedirNumero("Año: ", 1888, DateTime.Now.Year + 5));
                 break;
-
             case 5:
-                int minimo = LeerEntero("Valoración mínima (1-10): ", 1, 10);
-                for (int i = 0; i < titulos.Count; i++)
-                {
-                    if (valoraciones[i] >= minimo)
-                    {
-                        MostrarPelicula(i);
-                        encontradas++;
-                    }
-                }
+                resultado = registro.BuscarPorValoracionMinima(PedirNumero("Valoración mínima (1-10): ", 1, 10));
                 break;
         }
 
-        if (encontradas == 0)
-        {
-            Console.WriteLine("No se encontraron resultados.");
-        }
+        MostrarLista(resultado);
     }
 
-    // =====================================================================
-    // MODIFICAR
-    // =====================================================================
     static void Modificar()
     {
         Console.WriteLine("\n--- Modificar película ---");
 
-        if (titulos.Count == 0)
+        if (registro.Cantidad() == 0)
         {
             Console.WriteLine("No hay películas registradas.");
             return;
         }
 
-        Listar();
-        int numero = LeerEntero("Número de la película a modificar: ", 1, titulos.Count);
-        int i = numero - 1;
+        MostrarLista(registro.ObtenerPeliculas());
+        int id = PedirNumero("Id de la película que quiere modificar: ", 1, int.MaxValue);
+        Pelicula? pelicula = registro.BuscarPorId(id);
 
-        Console.WriteLine("¿Qué desea modificar?");
+        if (pelicula == null)
+        {
+            Console.WriteLine("Error: no existe una película con ese Id.");
+            return;
+        }
+
+        Console.WriteLine("¿Qué quiere cambiar?");
         Console.WriteLine("1. Título");
         Console.WriteLine("2. Director");
         Console.WriteLine("3. Año");
         Console.WriteLine("4. Género");
-        Console.WriteLine("5. Valoración");
-        int campo = LeerEntero("Opción: ", 1, 5);
+        Console.WriteLine("5. Puntuación");
+        Console.WriteLine("6. Comentario");
+        int campo = PedirNumero("Opción: ", 1, 6);
 
         switch (campo)
         {
-            case 1: titulos[i] = LeerTexto("Nuevo título: "); break;
-            case 2: directores[i] = LeerTexto("Nuevo director: "); break;
-            case 3: anios[i] = LeerEntero("Nuevo año: ", 1888, DateTime.Now.Year + 5); break;
-            case 4: idGeneros[i] = PedirGenero(); break;
-            case 5: valoraciones[i] = LeerEntero("Nueva valoración (1-10): ", 1, 10); break;
+            case 1:
+                string nuevoTitulo = PedirTexto("Nuevo título: ", true);
+                if (nuevoTitulo.ToLower() != pelicula.Titulo.ToLower() && registro.ExisteTitulo(nuevoTitulo))
+                {
+                    Console.WriteLine("Error: ya existe una película con ese título.");
+                    return;
+                }
+                pelicula.Titulo = nuevoTitulo;
+                break;
+            case 2:
+                pelicula.Director = PedirTexto("Nuevo director: ", true);
+                break;
+            case 3:
+                pelicula.Anio = PedirNumero("Nuevo año: ", 1888, DateTime.Now.Year + 5);
+                break;
+            case 4:
+                pelicula.Genero = registro.ObtenerGenero(PedirGenero());
+                break;
+            case 5:
+                pelicula.Valoracion.Puntuacion = PedirNumero("Nueva puntuación (1-10): ", 1, 10);
+                break;
+            case 6:
+                pelicula.Valoracion.Comentario = PedirTexto("Nuevo comentario: ", false);
+                break;
         }
 
-        Console.WriteLine("Película modificada correctamente.");
+        Console.WriteLine("Película modificada.");
     }
 
-    // =====================================================================
-    // ELIMINAR
-    // =====================================================================
     static void Eliminar()
     {
         Console.WriteLine("\n--- Eliminar película ---");
 
-        if (titulos.Count == 0)
+        if (registro.Cantidad() == 0)
         {
             Console.WriteLine("No hay películas registradas.");
             return;
         }
 
-        Listar();
-        int numero = LeerEntero("Número de la película a eliminar: ", 1, titulos.Count);
-        int i = numero - 1;
+        MostrarLista(registro.ObtenerPeliculas());
+        int id = PedirNumero("Id de la película que quiere eliminar: ", 1, int.MaxValue);
+        Pelicula? pelicula = registro.BuscarPorId(id);
 
-        Console.Write("¿Eliminar '" + titulos[i] + "'? (s/n): ");
-        string r = (Console.ReadLine() ?? "").Trim().ToLower();
-
-        if (r == "s")
+        if (pelicula == null)
         {
-            // Se elimina la misma posición en TODAS las listas
-            titulos.RemoveAt(i);
-            directores.RemoveAt(i);
-            anios.RemoveAt(i);
-            idGeneros.RemoveAt(i);
-            valoraciones.RemoveAt(i);
-            Console.WriteLine("Película eliminada correctamente.");
+            Console.WriteLine("Error: no existe una película con ese Id.");
+            return;
+        }
+
+        Console.Write("¿Seguro que quiere eliminar '" + pelicula.Titulo + "'? (s/n): ");
+        string? respuesta = Console.ReadLine();
+
+        if (respuesta != null && respuesta.Trim().ToLower() == "s")
+        {
+            registro.Eliminar(id);
+            Console.WriteLine("Película eliminada.");
         }
         else
         {
-            Console.WriteLine("Operación cancelada.");
+            Console.WriteLine("No se eliminó nada.");
         }
     }
 }
