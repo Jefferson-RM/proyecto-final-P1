@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using Microsoft.Data.SqlClient;
 
 // Registro de Películas Favoritas (versión con POO)
 // Jefferson Del Rosario Matos - Programación 1
@@ -9,11 +10,29 @@ using System.Collections.Generic;
 
 class Program
 {
+    // Cadena de conexión a SQL Server
+    const string CadenaConexion =
+        "Server=MSI\\SQLEXPRESS;Database=PeliculasFavoritas;Trusted_Connection=True;TrustServerCertificate=True;";
+
     // Objeto que administra todo
-    static RegistroPeliculas registro = new RegistroPeliculas();
+    static RegistroPeliculas registro = new RegistroPeliculas(CadenaConexion);
 
     static void Main()
     {
+        // Primero se comprueba que la base de datos responda
+        try
+        {
+            registro.ProbarConexion();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("No se pudo conectar a SQL Server: " + ex.Message);
+            Console.WriteLine("Revise la cadena de conexión y que el script SQL ya se haya ejecutado.");
+            Console.Write("Presione Enter para cerrar...");
+            Console.ReadLine();
+            return;
+        }
+
         bool salir = false;
 
         // El programa no se cierra hasta que el usuario elija salir
@@ -53,6 +72,11 @@ class Program
             {
                 // Errores que lanzan las clases (por ejemplo, puntuación fuera de rango)
                 Console.WriteLine("Dato no válido: " + ex.Message);
+            }
+            catch (SqlException ex)
+            {
+                // Errores de la base de datos (conexión caída, título repetido, etc.)
+                Console.WriteLine("Error de base de datos: " + ex.Message);
             }
             catch (Exception ex)
             {
@@ -270,6 +294,7 @@ class Program
                 break;
         }
 
+        registro.Actualizar(pelicula);
         Console.WriteLine("Película modificada.");
     }
 
